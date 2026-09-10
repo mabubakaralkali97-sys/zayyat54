@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Pairwise Alignment — Zayyat BioLab{% endblock %}
+{% block heading %}🔗 Pairwise Alignment{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('align_tool') }}">
+    <div class="two-col">
+      <div>
+        <label for="seq_a">Sequence A</label>
+        <textarea id="seq_a" name="seq_a" rows="6" placeholder="First sequence...">{{ seq_a }}</textarea>
+      </div>
+      <div>
+        <label for="seq_b">Sequence B</label>
+        <textarea id="seq_b" name="seq_b" rows="6" placeholder="Second sequence...">{{ seq_b }}</textarea>
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label for="mode">Alignment mode</label>
+        <select id="mode" name="mode">
+          <option value="global" {% if mode == 'global' %}selected{% endif %}>Global (Needleman–Wunsch)</option>
+          <option value="local" {% if mode == 'local' %}selected{% endif %}>Local (Smith–Waterman)</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Align</button>
+        <button class="btn btn-ghost" type="button" onclick="loadEgfpPair()">Load EGFP vs fragment</button>
+      </div>
+    </div>
+    <p class="muted">Nucleotide alignments use match +2 / mismatch −1 / gap −5/−0.5.
+    Protein alignments automatically switch to the BLOSUM62 matrix.</p>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-num">{{ result.score }}</div><div class="stat-label">Alignment score</div></div>
+    {% if result.identity is not none %}
+    <div class="stat-card"><div class="stat-num">{{ result.identity }}%</div><div class="stat-label">Identity</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.matches }}</div><div class="stat-label">Matched positions</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.gaps }}</div><div class="stat-label">Gap characters</div></div>
+    {% endif %}
+    <div class="stat-card"><div class="stat-num">{{ result.type }}</div><div class="stat-label">Molecule type</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.mode }}</div><div class="stat-label">Mode</div></div>
+  </div>
+
+  <div class="card">
+    <h3>Alignment</h3>
+    <pre class="alignment-view">{{ result.formatted }}</pre>
+  </div>
+
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const FULL_EGFP = {{ full_egfp|tojson }};
+const EGFP_FRAG = {{ egfp_frag|tojson }};
+function loadEgfpPair() {
+  document.getElementById('seq_a').value = FULL_EGFP;
+  document.getElementById('seq_b').value = EGFP_FRAG;
+}
+</script>
+{% endblock %}

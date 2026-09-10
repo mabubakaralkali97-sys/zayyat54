@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }} — Zayyat BioLab{% endblock %}
+{% block heading %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="card error-card">
+  <div class="big-emoji">🧫</div>
+  <p>{{ message }}</p>
+  <a class="btn" href="{{ url_for('index') }}">← Back to Dashboard</a>
+</div>
+{% endblock %}

@@ -1,0 +1,4 @@
+biopython>=1.84
+flask>=3.0
+requests>=2.31
+numpy>=1.26

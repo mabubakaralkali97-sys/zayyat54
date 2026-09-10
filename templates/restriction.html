@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Restriction Map — Zayyat BioLab{% endblock %}
+{% block heading %}✂️ Restriction Map{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('restriction_tool') }}">
+    <label for="sequence">DNA sequence</label>
+    <textarea id="sequence" name="sequence" rows="6" placeholder="Paste the DNA to digest...">{{ seq }}</textarea>
+
+    <h3>Enzyme panel <span class="muted">(24 common cloning enzymes)</span></h3>
+    <div class="enzyme-grid">
+      {% for e in enzymes %}
+      <label class="enzyme-check">
+        <input type="checkbox" name="enzymes" value="{{ e }}" {% if e in selected %}checked{% endif %}> {{ e }}
+      </label>
+      {% endfor %}
+    </div>
+
+    <div class="form-row">
+      <div>
+        <label for="custom_enzymes">Extra enzymes (comma-separated, e.g. AgeI, MluI)</label>
+        <input type="text" id="custom_enzymes" name="custom_enzymes" placeholder="Optional">
+      </div>
+      <label class="enzyme-check topology">
+        <input type="checkbox" name="circular" {% if circular %}checked{% endif %}> Circular molecule (plasmid)
+      </label>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Run digest</button>
+        <button class="btn btn-ghost" type="button" onclick="loadSample()">Load EGFP sample</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-num">{{ result.length }}</div><div class="stat-label">Sequence length (bp)</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.enzymes|length }}</div><div class="stat-label">Enzymes tested</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.cutters|length }}</div><div class="stat-label">Cutters</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.topology }}</div><div class="stat-label">Topology</div></div>
+  </div>
+
+  <div class="card">
+    <h3>Cutting enzymes</h3>
+    {% if result.cutters %}
+    <table>
+      <tr><th>Enzyme</th><th>Cuts</th><th>Cut position(s)</th><th>Predicted fragments (bp)</th></tr>
+      {% for e in result.enzymes if e.n_cuts > 0 %}
+      <tr>
+        <td><strong>{{ e.enzyme }}</strong></td>
+        <td>{{ e.n_cuts }}</td>
+        <td class="mono">{{ e.cuts|join(', ') }}</td>
+        <td class="mono">{{ e.fragments|join(' · ') }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">None of the selected enzymes cut this sequence.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Non-cutting enzymes</h3>
+    <div class="codon-row">
+      {% for e in result.non_cutters %}<span class="codon-chip">{{ e }}</span>{% else %}<span class="muted">—</span>{% endfor %}
+    </div>
+    {% if result.unknown %}
+    <p class="flash flash-error" style="margin-top:1rem">Unknown enzyme names ignored: {{ result.unknown|join(', ') }}</p>
+    {% endif %}
+  </div>
+
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadSample() {
+  const r = await fetch('/api/samples');
+  const data = await r.json();
+  const s = data.samples.find(x => x.id === 'egfp');
+  if (s) document.getElementById('sequence').value = s.sequence;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Protein Toolkit — Zayyat BioLab{% endblock %}
+{% block heading %}🔬 Protein Toolkit{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('protein_tool') }}">
+    <label for="sequence">Protein sequence (single-letter codes)</label>
+    <textarea id="sequence" name="sequence" rows="6" placeholder="Paste an amino-acid sequence, e.g. MALWMRLLPLLALLAL...">{{ seq }}</textarea>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Analyze</button>
+      <button class="btn btn-ghost" type="button" id="sample-btn">Load preproinsulin sample</button>
+    </div>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-num">{{ result.length }}</div><div class="stat-label">Residues</div></div>
+    <div class="stat-card"><div class="stat-num">{{ "%.1f"|format(result.molecular_weight / 1000) }} kDa</div><div class="stat-label">Molecular weight</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.isoelectric_point }}</div><div class="stat-label">Isoelectric point</div></div>
+    {% if result.instability_index is not none %}
+    <div class="stat-card"><div class="stat-num">{{ result.instability_index }}</div>
+      <div class="stat-label">Instability index<br><span class="tag {{ 'tag-ok' if result.interpretation.stable else 'tag-warn' }}">{{ 'STABLE' if result.interpretation.stable else 'UNSTABLE' }}</span></div></div>
+    {% endif %}
+    {% if result.gravy is not none %}
+    <div class="stat-card"><div class="stat-num">{{ result.gravy }}</div>
+      <div class="stat-label">GRAVY<br><span class="tag {{ 'tag-warn' if result.interpretation.hydrophobic else 'tag-ok' }}">{{ 'Hydrophobic' if result.interpretation.hydrophobic else 'Hydrophilic' }}</span></div></div>
+    {% endif %}
+    <div class="stat-card"><div class="stat-num">{{ result.aromaticity }}</div><div class="stat-label">Aromaticity</div></div>
+    <div class="stat-card"><div class="stat-num">{{ "%+.1f"|format(result.charge_ph7) }}</div><div class="stat-label">Net charge @ pH 7</div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h3>Amino-acid composition</h3>
+      <table>
+        <tr><th>Residue</th><th>Name</th><th>Count</th><th>%</th><th class="bar-col"></th></tr>
+        {% for c in result.composition %}
+        <tr>
+          <td class="mono">{{ c.aa }}</td>
+          <td>{{ c.name }}</td>
+          <td>{{ c.count }}</td>
+          <td>{{ c.percent }}%</td>
+          <td class="bar-col"><div class="bar" style="width: {{ (c.percent * 4)|int }}px"></div></td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Secondary-structure propensity</h3>
+      {% if result.secondary_structure.helix is not none %}
+      <div class="ss-row"><span>α-helix</span><div class="ss-bar"><div style="width: {{ result.secondary_structure.helix * 100 }}%"></div></div><span>{{ (result.secondary_structure.helix * 100)|round(1) }}%</span></div>
+      <div class="ss-row"><span>β-sheet</span><div class="ss-bar"><div style="width: {{ result.secondary_structure.sheet * 100 }}%"></div></div><span>{{ (result.secondary_structure.sheet * 100)|round(1) }}%</span></div>
+      <div class="ss-row"><span>Turns</span><div class="ss-bar"><div style="width: {{ result.secondary_structure.turn * 100 }}%"></div></div><span>{{ (result.secondary_structure.turn * 100)|round(1) }}%</span></div>
+      {% else %}<p class="muted">Not available for very short sequences.</p>{% endif %}
+
+      <h3>Reading the numbers</h3>
+      <ul class="tips">
+        <li><strong>Instability index &lt; 40</strong> → predicted stable in vitro.</li>
+        <li><strong>GRAVY &gt; 0</strong> → overall hydrophobic (membrane-like); <strong>&lt; 0</strong> → soluble.</li>
+        <li><strong>pI</strong> sets the buffer pH for ion-exchange and IEF.</li>
+      </ul>
+
+      <div class="ai-cta">
+        <h3>🤖 Need an interpretation?</h3>
+        <a class="btn btn-ai" href="{{ url_for('assistant_page') }}">Open AI Assistant →</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Sequence analyzed</h3>
+    <div class="seq-block"><code>{{ result.input }}</code></div>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('sample-btn').addEventListener('click', async () => {
+  const r = await fetch('/api/samples');
+  const data = await r.json();
+  document.getElementById('sequence').value = data.protein;
+});
+</script>
+{% endblock %}

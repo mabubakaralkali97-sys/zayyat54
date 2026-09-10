@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Mutation Analyzer — Zayyat BioLab{% endblock %}
+{% block heading %}🧩 Mutation Analyzer{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('mutation_tool') }}">
+    <div class="two-col">
+      <div>
+        <label for="wt">Wild-type DNA</label>
+        <textarea id="wt" name="wt" rows="4" placeholder="Reference / wild-type sequence...">{{ wt }}</textarea>
+      </div>
+      <div>
+        <label for="mut">Mutant DNA</label>
+        <textarea id="mut" name="mut" rows="4" placeholder="Mutant / edited sequence...">{{ mut }}</textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Compare</button>
+      <button class="btn btn-ghost" type="button" onclick="loadSample()">Load EGFP missense example</button>
+    </div>
+    <p class="muted">Coding effects are classified in frame 0 (synonymous,
+    missense, nonsense, stop-loss) with HGVS-style annotations.</p>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="card">
+    <h3>Summary</h3>
+    <p>{{ result.summary }}</p>
+    {% if result.identity is not none %}
+    <p class="muted">Global alignment identity: <strong>{{ result.identity }} %</strong> (score {{ result.score }})</p>
+    {% endif %}
+    {% if result.frameshift %}
+    <div class="flash flash-error" style="margin-top:.6rem">🧬 {{ result.frameshift }}</div>
+    {% endif %}
+  </div>
+
+  {% if result.effects %}
+  <div class="card">
+    <h3>Substitutions — coding effect</h3>
+    <table>
+      <tr><th>c. change</th><th>Position</th><th>Codon</th><th>WT codon</th><th>AA change</th><th>Class</th></tr>
+      {% for e in result.effects %}
+      <tr>
+        <td class="mono">{{ e.hgvs_like }}</td>
+        <td>{{ e.position }}</td>
+        <td>#{{ e.codon }} (pos {{ e.codon_position }})</td>
+        <td class="mono">{{ e.wt_codon }}</td>
+        <td class="mono">{{ e.aa_change }}</td>
+        <td>
+          {% set cls = e.class.split(' ')[0] %}
+          <span class="tag {{ 'tag-ok' if cls == 'synonymous' else ('tag-warn' if cls == 'missense' else 'tag-info') }}">{{ e.class }}</span>
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if result.insertions or result.deletions %}
+  <div class="card">
+    <h3>Indels</h3>
+    {% if result.insertions %}
+    <p><strong>Insertions:</strong>
+      {% for ins in result.insertions %}<span class="codon-chip">+{{ ins.base }} @ {{ ins.position }}</span> {% endfor %}
+    </p>
+    {% endif %}
+    {% if result.deletions %}
+    <p><strong>Deletions:</strong>
+      {% for d in result.deletions %}<span class="codon-chip">−{{ d.base }} @ {{ d.position }}</span> {% endfor %}
+    </p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h3>Alignment</h3>
+    <pre class="alignment-view">{{ result.alignment }}</pre>
+  </div>
+
+  {% if result.proteins_differ %}
+  <div class="card">
+    <h3>Translated proteins (frame 0)</h3>
+    <div class="seq-block"><span class="seq-label">Wild-type</span><code>{{ result.wt_protein }}</code></div>
+    <div class="seq-block"><span class="seq-label">Mutant</span><code>{{ result.mut_protein }}</code></div>
+    <a class="btn btn-ai" href="{{ url_for('assistant_page') }}">Ask BioAI about this mutation →</a>
+  </div>
+  {% endif %}
+
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function loadSample() {
+  document.getElementById('wt').value = {{ s_wt|tojson }};
+  document.getElementById('mut').value = {{ s_mut|tojson }};
+}
+</script>
+{% endblock %}

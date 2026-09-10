@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Zayyat BioLab{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="hero">
+  <div class="hero-text">
+    <h2>Welcome to <span class="accent">Zayyat BioLab</span> 🧬</h2>
+    <p>An interactive <strong>BioPython</strong> workbench for biotechnology
+    studies — sequence analysis, cloning tools, alignments and an
+    <strong>AI research assistant</strong>, all in one place.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{{ url_for('dna_tool') }}">Start with DNA →</a>
+      <a class="btn btn-ai" href="{{ url_for('assistant_page') }}">🤖 Ask Zayyat BioAI</a>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num">9</div><div class="stat-label">Analysis tools</div></div>
+    <div class="stat"><div class="stat-num">{{ meta.biopython }}</div><div class="stat-label">BioPython engine</div></div>
+    <div class="stat"><div class="stat-num">AI</div><div class="stat-label">Built-in expert engine</div></div>
+  </div>
+</div>
+
+<h3 class="section-title">Tools</h3>
+<div class="tool-grid">
+  <a class="tool-card" href="{{ url_for('dna_tool') }}">
+    <div class="tool-icon">🧪</div>
+    <h4>DNA Toolkit</h4>
+    <p>GC content, molecular weight, Tm, transcription, translation, ORF
+    finding, codon usage and motif search.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('protein_tool') }}">
+    <div class="tool-icon">🔬</div>
+    <h4>Protein Toolkit</h4>
+    <p>Molecular weight, isoelectric point, instability index, GRAVY
+    hydropathy, aromaticity and composition.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('restriction_tool') }}">
+    <div class="tool-icon">✂️</div>
+    <h4>Restriction Map</h4>
+    <p>Digest any sequence with 24+ common cloning enzymes and get cut
+    sites plus predicted fragment sizes.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('align_tool') }}">
+    <div class="tool-icon">🔗</div>
+    <h4>Pairwise Alignment</h4>
+    <p>Global (Needleman–Wunsch) or local (Smith–Waterman) alignment with
+    identity statistics and a visual map.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('primer_tool') }}">
+    <div class="tool-icon">🎯</div>
+    <h4>Primer Designer</h4>
+    <p>Evaluate primer quality — length, GC, Tm, GC-clamp, hairpins,
+    primer–dimers — and predict amplicon size on a template.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('mutation_tool') }}">
+    <div class="tool-icon">🧩</div>
+    <h4>Mutation Analyzer</h4>
+    <p>Compare wild-type vs mutant DNA: substitutions, indels, frameshifts
+    and coding effects (synonymous / missense / nonsense) with HGVS-style
+    annotations.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('fasta_tool') }}">
+    <div class="tool-icon">📁</div>
+    <h4>FASTA Viewer</h4>
+    <p>Paste or upload multi-FASTA files, inspect records and send them
+    straight into any toolkit.</p>
+  </a>
+  <a class="tool-card" href="{{ url_for('blast_tool') }}">
+    <div class="tool-icon">🌐</div>
+    <h4>NCBI BLAST</h4>
+    <p>Submit sequences to NCBI for homology search when internet access is
+    available (fails gracefully offline).</p>
+  </a>
+  <a class="tool-card ai-card" href="{{ url_for('assistant_page') }}">
+    <div class="tool-icon">🤖</div>
+    <h4>Zayyat BioAI Assistant</h4>
+    <p>AI interpretation of any sequence plus a biotech knowledge engine —
+    PCR, cloning, CRISPR, purification and more.</p>
+  </a>
+</div>
+
+<h3 class="section-title">Bundled sample sequences</h3>
+<div class="sample-list">
+  {% for s in samples %}
+  <div class="sample-row">
+    <div>
+      <strong>{{ s.name }}</strong>
+      <div class="muted">{{ s.description }}</div>
+    </div>
+    <div class="sample-actions">
+      <form method="post" action="{{ url_for('dna_tool') }}">
+        <input type="hidden" name="sequence" value="{{ s.sequence }}">
+        <button class="btn btn-sm" type="submit">Analyze DNA →</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="about-strip">
+  <div>
+    <h3>About this app</h3>
+    <p>Zayyat BioLab was built for students and researchers in biotechnology.
+    Every computation runs locally in Python using <strong>BioPython</strong>,
+    and the AI layer explains results and answers questions — no data leaves
+    your machine. Optional: connect your own OpenAI-compatible API key in the
+    AI Assistant for open-ended chat.</p>
+  </div>
+  <div class="credit-box">
+    <div class="avatar-lg">MA</div>
+    <div>
+      <div class="credit-name">Mohammed A Alkali</div>
+      <div class="muted">Developer · Zayyat BioLab</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

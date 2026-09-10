@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}DNA Toolkit — Zayyat BioLab{% endblock %}
+{% block heading %}🧪 DNA Toolkit{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('dna_tool') }}">
+    <label for="sequence">DNA sequence (FASTA headers are stripped automatically)</label>
+    <textarea id="sequence" name="sequence" rows="7" placeholder="Paste a DNA sequence, e.g. ATGGCCCTGTGGATGCGC...">{{ seq }}</textarea>
+    <div class="form-row">
+      <div>
+        <label for="min_orf">Minimum ORF length (nt)</label>
+        <input type="number" id="min_orf" name="min_orf" min="9" step="3" value="{{ min_orf }}">
+      </div>
+      <div>
+        <label for="motif">Motif to search (optional)</label>
+        <input type="text" id="motif" name="motif" placeholder="e.g. GAATTC" value="{{ motif }}">
+      </div>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Analyze</button>
+        <button class="btn btn-ghost" type="button" onclick="loadSample('insulin')">Load insulin sample</button>
+        <button class="btn btn-ghost" type="button" onclick="loadSample('egfp')">Load EGFP sample</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="stat-grid">
+    <div class="stat-card"><div class="stat-num">{{ result.length }}</div><div class="stat-label">Length (bp)</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.gc_percent }} %</div><div class="stat-label">GC content</div></div>
+    <div class="stat-card"><div class="stat-num">{{ result.molecular_weight }}</div><div class="stat-label">MW (g/mol, ssDNA)</div></div>
+    {% if result.melting.tm_nn %}<div class="stat-card"><div class="stat-num">{{ result.melting.tm_nn }} °C</div><div class="stat-label">Tm (nearest-neighbour)</div></div>{% endif %}
+    <div class="stat-card"><div class="stat-num">{{ result.orfs|length }}</div><div class="stat-label">ORFs ≥ {{ min_orf }} nt</div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h3>Base composition</h3>
+      <table class="mini-table">
+        <tr><td>Adenine (A)</td><td>{{ result.counts.A }}</td></tr>
+        <tr><td>Thymine (T)</td><td>{{ result.counts.T }}</td></tr>
+        <tr><td>Guanine (G)</td><td>{{ result.counts.G }}</td></tr>
+        <tr><td>Cytosine (C)</td><td>{{ result.counts.C }}</td></tr>
+        {% if result.counts.other %}<tr><td>Other / ambiguous</td><td>{{ result.counts.other }}</td></tr>{% endif %}
+      </table>
+      {% if result.gc_windows["values"] %}
+      {% set vals = result.gc_windows["values"] %}
+      <h3 style="margin-top:1rem">GC profile <span class="muted">(window {{ result.gc_windows["window"] }} bp)</span></h3>
+      <svg viewBox="0 0 600 130" style="width:100%;background:#fbfdfc;border:1px solid var(--line);border-radius:8px">
+        <line x1="0" y1="{{ 110 - 50 * 1.1 }}" x2="600" y2="{{ 110 - 50 * 1.1 }}" stroke="#d7e3dc" stroke-dasharray="4 3"/>
+        <text x="602" y="{{ 113 - 50 * 1.1 }}" font-size="9" fill="#5f7168" text-anchor="end"></text>
+        <polyline fill="none" stroke="#0d9373" stroke-width="2"
+          points="{% for v in vals %}{{ '%.1f'|format(loop.index0 * 600 / ((vals|length - 1) if vals|length > 1 else 1)) }},{{ '%.1f'|format(110 - v * 1.1) }} {% endfor %}"/>
+        <text x="4" y="12" font-size="9" fill="#5f7168">GC% along sequence — dashed line = 50 %</text>
+      </svg>
+      {% endif %}
+      {% if result.motif %}
+      <h3>Motif search — <code>{{ result.motif.motif }}</code></h3>
+      {% if result.motif.hits %}
+        <table class="mini-table">
+          <tr><th>Strand</th><th>Position</th></tr>
+          {% for h in result.motif.hits[:20] %}
+          <tr><td>{{ h.strand }}</td><td>{{ h.position }}</td></tr>
+          {% endfor %}
+        </table>
+      {% else %}<p class="muted">Motif not found on either strand.</p>{% endif %}
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Derived sequences</h3>
+      <div class="seq-block"><span class="seq-label">Reverse complement</span><code>{{ result.reverse_complement }}</code></div>
+      <div class="seq-block"><span class="seq-label">Transcription (mRNA)</span><code>{{ result.transcription }}</code></div>
+      <div class="seq-block"><span class="seq-label">Translation, frame 0</span><code>{{ result.translation.frame0 }}</code></div>
+      {% if result.translation.frame0_to_stop %}
+      <div class="seq-block"><span class="seq-label">Translation to first stop</span><code>{{ result.translation.frame0_to_stop }}</code></div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if result.orfs %}
+  <div class="card">
+    <h3>Open reading frames (top {{ result.orfs|length }})</h3>
+    <table>
+      <tr><th>#</th><th>Strand</th><th>Frame</th><th>Start</th><th>Length (nt)</th><th>Length (aa)</th><th>Protein (first 60 aa)</th></tr>
+      {% for o in result.orfs %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ o.strand }}</td>
+        <td>{{ o.frame }}</td>
+        <td>{{ o.start }}</td>
+        <td>{{ o.length_nt }}</td>
+        <td>{{ o.length_aa }}</td>
+        <td class="mono">{{ o.protein[:60] }}{% if o.protein|length > 60 %}…{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
+  {% if result.codon_usage.top %}
+  <div class="card">
+    <h3>Codon usage — most frequent ({{ result.codon_usage.total }} codons counted)</h3>
+    <div class="codon-row">
+      {% for codon, n in result.codon_usage.top %}
+      <div class="codon-chip"><span class="mono">{{ codon }}</span><span class="codon-count">{{ n }}×</span></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card ai-cta">
+    <h3>🤖 What does this mean?</h3>
+    <p>Let Zayyat BioAI interpret this sequence — GC-content implications,
+    coding potential, cloning sites and suggested experiments.</p>
+    <a class="btn btn-ai" href="{{ url_for('assistant_page') }}">Open AI Assistant →</a>
+  </div>
+
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadSample(id) {
+  const r = await fetch('/api/samples');
+  const data = await r.json();
+  const s = data.samples.find(x => x.id === id);
+  if (s) document.getElementById('sequence').value = s.sequence;
+}
+</script>
+{% endblock %}

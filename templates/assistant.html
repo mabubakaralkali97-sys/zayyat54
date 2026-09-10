@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant — Zayyat BioLab{% endblock %}
+{% block heading %}🤖 Zayyat BioAI Assistant{% endblock %}
+{% block content %}
+
+<div class="ai-banner">
+  <div>
+    <strong>{{ meta.ai }}</strong> — an AI layer for biotechnology studies.
+    It interprets sequence analyses and answers questions about molecular
+    biology techniques. Works fully offline; optionally connect your own
+    LLM API for open-ended chat.
+  </div>
+  <button class="btn btn-ghost" onclick="toggleSettings()">⚙️ LLM Settings</button>
+</div>
+
+<div id="llm-settings" class="card settings-card" style="display:none">
+  <h3>External LLM connection (optional)</h3>
+  <p class="muted">Zayyat BioAI talks to any OpenAI-compatible
+  <code>/chat/completions</code> endpoint. Leave blank to use the built-in
+  offline expert engine. Settings are kept in server memory only.</p>
+  <div class="form-row">
+    <div><label>Base URL</label><input type="text" id="cfg_url" placeholder="https://api.openai.com/v1"></div>
+    <div><label>API key</label><input type="password" id="cfg_key" placeholder="sk-..."></div>
+    <div><label>Model</label><input type="text" id="cfg_model" placeholder="gpt-4o-mini"></div>
+    <div class="form-actions"><button class="btn btn-primary" onclick="saveConfig()">Save</button></div>
+  </div>
+  <div id="cfg-status" class="muted">Current engine: {{ 'external LLM' if llm_configured else 'built-in expert engine' }}</div>
+</div>
+
+<div class="two-col ai-layout">
+  <!-- Chat -->
+  <div class="card chat-card">
+    <h3>💬 Ask BioAI</h3>
+    <div class="chat-window" id="chat-window">
+      <div class="msg msg-ai">
+        <div class="msg-title">Zayyat BioAI</div>
+        <div class="msg-body">Hello! I'm Zayyat BioAI, your biotechnology tutor.
+Ask me about PCR, primer design, cloning, CRISPR, restriction enzymes,
+purification, gels, sequencing… or paste a sequence into the AI Report panel.
+How can I help with your studies today?</div>
+      </div>
+    </div>
+    <div class="chat-suggestions">
+      <button onclick="quickAsk(this)">How do I design PCR primers?</button>
+      <button onclick="quickAsk(this)">Explain restriction enzymes</button>
+      <button onclick="quickAsk(this)">What is an ORF?</button>
+      <button onclick="quickAsk(this)">How does CRISPR work?</button>
+    </div>
+    <form class="chat-input-row" onsubmit="sendMessage(event)">
+      <input type="text" id="chat-input" placeholder="Type a biotechnology question..." autocomplete="off">
+      <button class="btn btn-primary" type="submit">Send</button>
+    </form>
+  </div>
+
+  <!-- AI Report -->
+  <div class="card report-card">
+    <h3>🧠 AI Sequence Report</h3>
+    <p class="muted">Paste any DNA or protein sequence — BioAI will run the
+    full BioPython analysis and write an interpretation report.</p>
+    <textarea id="report-seq" rows="6" placeholder="ATGGTGAGCAAGGGCGAGGAG... or a protein sequence"></textarea>
+    <div class="form-row">
+      <select id="report-kind">
+        <option value="auto">Auto-detect type</option>
+        <option value="dna">DNA</option>
+        <option value="protein">Protein</option>
+      </select>
+      <button class="btn btn-ai" onclick="runReport()">Generate AI report</button>
+      <button class="btn btn-ghost" type="button" onclick="reportSample('egfp')">EGFP sample</button>
+      <button class="btn btn-ghost" type="button" onclick="reportSample('insulin')">Insulin sample</button>
+    </div>
+    <div id="report-output" class="report-output">
+      <div class="report-placeholder">📝 The AI report will appear here.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const history = [];
+const chatWindow = document.getElementById('chat-window');
+
+function toggleSettings() {
+  const el = document.getElementById('llm-settings');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+async function saveConfig() {
+  const body = {
+    base_url: document.getElementById('cfg_url').value.trim(),
+    api_key: document.getElementById('cfg_key').value.trim(),
+    model: document.getElementById('cfg_model').value.trim(),
+  };
+  const r = await fetch('/api/ai/config', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)
+  });
+  const data = await r.json();
+  document.getElementById('cfg-status').textContent =
+    'Current engine: ' + (data.status === 'connected' ? 'external LLM ✔' : 'built-in expert engine');
+}
+
+function addMsg(role, title, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + (role === 'user' ? 'msg-user' : 'msg-ai');
+  const t = document.createElement('div');
+  t.className = 'msg-title';
+  t.textContent = role === 'user' ? 'You' : (title || 'Zayyat BioAI');
+  const b = document.createElement('div');
+  b.className = 'msg-body';
+  b.textContent = text;
+  div.appendChild(t); div.appendChild(b);
+  chatWindow.appendChild(div);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+async function sendMessage(e) {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = '';
+  addMsg('user', null, q);
+  history.push({role: 'user', content: q});
+
+  const thinking = document.createElement('div');
+  thinking.className = 'msg msg-ai';
+  thinking.innerHTML = '<div class="msg-title">Zayyat BioAI</div><div class="msg-body typing">Thinking…</div>';
+  chatWindow.appendChild(thinking);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+
+  try {
+    const r = await fetch('/api/ai/chat', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({messages: history})
+    });
+    const data = await r.json();
+    thinking.remove();
+    if (data.error) { addMsg('ai', 'Error', data.error); return; }
+    const title = data.title ? ('Zayyat BioAI · ' + data.title) : 'Zayyat BioAI';
+    addMsg('ai', title, data.reply);
+    history.push({role: 'assistant', content: data.reply});
+  } catch (err) {
+    thinking.remove();
+    addMsg('ai', 'Error', 'Could not reach the AI service: ' + err);
+  }
+}
+
+function quickAsk(btn) {
+  document.getElementById('chat-input').value = btn.textContent;
+  sendMessage(new Event('submit'));
+}
+
+async function runReport() {
+  const seq = document.getElementById('report-seq').value;
+  const kind = document.getElementById('report-kind').value;
+  const out = document.getElementById('report-output');
+  if (!seq.trim()) {
+    out.innerHTML = '<div class="flash flash-error">Please paste a sequence first.</div>';
+    return;
+  }
+  out.innerHTML = '<div class="report-placeholder">🤖 BioAI is analyzing your sequence…</div>';
+  try {
+    const r = await fetch('/api/ai/report', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({sequence: seq, kind: kind})
+    });
+    const data = await r.json();
+    if (data.error) {
+      out.innerHTML = '<div class="flash flash-error">⚠️ ' + data.error + '</div>';
+      return;
+    }
+    let html = '<div class="report-head">🤖 ' + data.engine +
+      ' · ' + data.kind.toUpperCase() + ' report</div>';
+    for (const s of data.sections) {
+      html += '<div class="report-section"><h4>' + s.title + '</h4><p>' +
+        s.text.replace(/\n/g, '<br>') + '</p></div>';
+    }
+    out.innerHTML = html;
+  } catch (err) {
+    out.innerHTML = '<div class="flash flash-error">Report failed: ' + err + '</div>';
+  }
+}
+
+async function reportSample(id) {
+  const r = await fetch('/api/samples');
+  const data = await r.json();
+  const s = data.samples.find(x => x.id === id);
+  if (s) { document.getElementById('report-seq').value = s.sequence; runReport(); }
+}
+</script>
+{% endblock %}

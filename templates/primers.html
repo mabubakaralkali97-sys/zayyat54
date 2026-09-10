@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Primer Designer — Zayyat BioLab{% endblock %}
+{% block heading %}🎯 Primer Designer{% endblock %}
+{% block content %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('primer_tool') }}">
+    <div class="two-col">
+      <div>
+        <label for="fwd">Forward primer (5′→3′)</label>
+        <textarea id="fwd" name="fwd" rows="2" placeholder="e.g. ACGTAAACGGCCACAAGTTC">{{ fwd }}</textarea>
+      </div>
+      <div>
+        <label for="rev">Reverse primer (5′→3′, as ordered)</label>
+        <textarea id="rev" name="rev" rows="2" placeholder="e.g. TTACTTGTACAGCTCGTCCA">{{ rev }}</textarea>
+      </div>
+    </div>
+    <label for="template">Template sequence <span class="muted">(optional — enables amplicon prediction)</span></label>
+    <textarea id="template" name="template" rows="4" placeholder="Paste the template the primers should amplify...">{{ template }}</textarea>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Evaluate primers</button>
+      <button class="btn btn-ghost" type="button" onclick="loadPair()">Load EGFP primer pair</button>
+      <button class="btn btn-ghost" type="button" onclick="loadTemplate()">Load EGFP template</button>
+    </div>
+  </form>
+</div>
+
+{% if result %}
+  {% if result.error %}
+    <div class="flash flash-error">⚠️ {{ result.error }}</div>
+  {% else %}
+
+  <div class="two-col">
+    {% for side, label in [('forward', 'Forward primer'), ('reverse', 'Reverse primer')] %}
+    {% set p = result[side] %}
+    {% if p %}
+    <div class="card">
+      <h3>{{ label }} {% if p.ok %}<span class="tag tag-ok">PASS</span>{% else %}<span class="tag tag-warn">CHECK</span>{% endif %}</h3>
+      <div class="seq-block"><code>{{ p.sequence }}</code></div>
+      <div class="stat-grid" style="grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));">
+        <div class="stat-card"><div class="stat-num">{{ p.length }}</div><div class="stat-label">Length</div></div>
+        <div class="stat-card"><div class="stat-num">{{ p.gc }}%</div><div class="stat-label">GC</div></div>
+        <div class="stat-card"><div class="stat-num">{{ p.tm_nn or p.tm_wallace }}°C</div><div class="stat-label">Tm</div></div>
+      </div>
+      {% if p.warnings %}
+        <h4 style="margin:.4rem 0 .2rem">⚠️ Warnings</h4>
+        <ul class="tips">{% for w in p.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if p.tips %}
+        <h4 style="margin:.4rem 0 .2rem">💡 Suggestions</h4>
+        <ul class="tips">{% for t in p.tips %}<li>{{ t }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if not p.warnings and not p.tips %}<p class="muted">No issues detected. ✔</p>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  {% if result.dimer %}
+  <div class="card">
+    <h3>Primer–dimer risk (3′ complementarity)</h3>
+    <p>Longest 3′ overlap: <strong>{{ result.dimer.score }} nt</strong> — {{ result.dimer.verdict }}</p>
+    {% if result.tm_delta is defined %}
+    <p>Tm difference between primers: <strong>{{ result.tm_delta }} °C</strong>
+      {% if result.tm_warning %}<span class="tag tag-warn">{{ result.tm_warning }}</span>{% else %}<span class="tag tag-ok">within 3 °C — good</span>{% endif %}
+    </p>
+    {% endif %}
+    {% if result.annealing_suggestion is defined %}
+    <p>Suggested PCR annealing temperature: <strong>≈ {{ result.annealing_suggestion }} °C</strong> (Tm<sub>min</sub> − 4 °C; optimise empirically).</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if result.amplicon %}
+  <div class="card">
+    <h3>Amplicon prediction</h3>
+    {% if result.amplicon.error %}
+      <div class="flash flash-error">⚠️ {{ result.amplicon.error }}</div>
+    {% else %}
+      <div class="stat-grid" style="grid-template-columns: repeat(auto-fill, minmax(140px,1fr));">
+        <div class="stat-card"><div class="stat-num">{{ result.amplicon.size }}</div><div class="stat-label">Amplicon size (bp)</div></div>
+        <div class="stat-card"><div class="stat-num">{{ result.amplicon.start }}</div><div class="stat-label">Start (1-based)</div></div>
+        <div class="stat-card"><div class="stat-num">{{ result.amplicon.end }}</div><div class="stat-label">End</div></div>
+      </div>
+      <p class="muted">{{ result.amplicon.note }}</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const EGFP = {{ egfp|tojson }};
+function loadPair() {
+  document.getElementById('fwd').value = {{ s_fwd|tojson }};
+  document.getElementById('rev').value = {{ s_rev|tojson }};
+}
+function loadTemplate() { document.getElementById('template').value = EGFP; }
+</script>
+{% endblock %}
